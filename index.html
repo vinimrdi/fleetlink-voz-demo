@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FleetLink · Central de Emergência 24h · Protótipo Interativo de Voz & Contexto</title>
+<style>
+:root{
+  --bg:#0b111d; --bg2:#0f1828; --panel:#121c2f; --panel2:#17243d; --line:#26344f; --line2:#364a70;
+  --tx:#e8eefb; --mut:#aab9d6; --dim:#8497bb;
+  --cy:#22d3ee; --gr:#22c55e; --am:#f59e0b; --rd:#ef4444; --pu:#a78bfa; --bl:#60a5fa;
+  --r:10px; --rs:6px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+
+header{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--bg2);position:sticky;top:0;z-index:20}
+.logo{width:38px;height:38px;border-radius:var(--rs);background:var(--cy);display:grid;place-items:center;flex:none}
+.brand b{display:block;font-size:15px}
+.brand span{font-size:12px;color:var(--mut)}
+.sp{flex:1}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:var(--rs);font-size:12px;font-weight:600;border:1px solid var(--line2);background:var(--panel);color:var(--mut);white-space:nowrap}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--dim);display:inline-block}
+.chip.live i{background:var(--gr)}
+.chip.sim i{background:var(--am)}
+.btn{border:1px solid var(--line2);background:var(--panel2);padding:8px 14px;min-height:40px;border-radius:var(--rs);font-weight:600;transition:border-color .15s,background .15s}
+.btn:hover{border-color:var(--cy);background:#1c2c4b}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.pri{background:#15803d;border-color:#22c55e}
+.btn.pri:hover{background:#16a34a}
+.btn.dng{background:#b91c1c;border-color:#ef4444}
+.btn.dng:hover{background:#dc2626}
+.btn.sm{padding:5px 12px;min-height:34px;font-size:12.5px}
+.btn.on{background:#3b1d24;border-color:var(--rd);color:#fecaca}
+
+main{display:grid;grid-template-columns:330px minmax(0,1fr) 390px;gap:14px;padding:14px 18px 24px;align-items:start}
+@media (max-width:1250px){main{grid-template-columns:310px minmax(0,1fr)}#colR{grid-column:1/-1}}
+@media (max-width:820px){main{grid-template-columns:1fr;padding:10px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.card + .card{margin-top:14px}
+.card h3{font-size:13px;font-weight:700;color:var(--tx);margin-bottom:10px;display:flex;align-items:baseline;gap:8px}
+.card h3 .n{margin-left:auto;color:var(--dim);font-weight:500;font-size:12px}
+
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.seg button{padding:7px 8px;min-width:0;min-height:44px;border-radius:var(--rs);border:1px solid var(--line2);background:var(--bg2);color:var(--mut);text-align:left;line-height:1.25}
+.seg button b{display:block;font-size:13px;color:inherit}
+.seg button span{font-size:11.5px;color:var(--dim)}
+.seg button.on{background:#0d3350;border-color:var(--cy);color:var(--tx)}
+.seg button.on span{color:var(--mut)}
+.sc{display:block;width:100%;text-align:left;padding:10px 11px;border-radius:var(--rs);border:1px solid var(--line);background:var(--bg2);margin-bottom:8px;transition:border-color .15s}
+.sc:hover:not(:disabled){border-color:var(--line2)}
+.sc.on{border-color:var(--cy);background:#0d2a40}
+.sc:disabled{cursor:default}
+.sc .t{font-weight:700;font-size:13px;display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.sc .t em{font-style:normal;font-size:11px;padding:3px 7px 2px;border-radius:4px;font-weight:700;white-space:nowrap;flex:none}
+.sc .d{font-size:12.5px;color:var(--mut);margin-top:4px}
+.sev-CRITICO{background:#7f1d1d;color:#fecaca}.sev-ALTO{background:#7c2d12;color:#fed7aa}.sev-MEDIO{background:#713f12;color:#fde68a}.sev-BAIXO{background:#14532d;color:#bbf7d0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row > .btn{flex:1;min-width:120px}
+.field{display:block;margin-bottom:10px}
+.field label{display:block;font-size:12px;color:var(--mut);margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:var(--rs);padding:8px 10px;min-height:40px;outline:none}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--cy)}
+.say{display:flex;gap:6px}
+.say input{flex:1;background:var(--bg);border:1px solid var(--line2);border-radius:var(--rs);padding:9px 10px;min-height:40px;outline:none;min-width:0}
+.say input:focus{border-color:var(--cy)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.qr{font-size:12.5px;padding:6px 10px;min-height:34px;border-radius:var(--rs);border:1px solid var(--line2);background:transparent;color:var(--mut);text-align:left}
+.qr:hover:not(:disabled){color:var(--tx);border-color:var(--cy)}
+.qr:disabled{opacity:.5;cursor:not-allowed}
+.hint{font-size:12px;color:var(--dim);margin-top:8px}
+
+.statusbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.status{padding:9px 16px 8px;border-radius:var(--rs);font-weight:800;font-size:13px;border:1px solid var(--line2);background:var(--bg2);color:var(--mut);display:flex;gap:9px;align-items:center}
+.status i{width:9px;height:9px;border-radius:50%;background:currentColor;flex:none}
+.st-OCIANDO{color:var(--bl);border-color:#1e3a8a;background:#0f1d3d}
+.st-CHAMANDO{color:var(--am);border-color:#78350f;background:#2a1c08}
+.st-CHAMANDO i,.st-OCIANDO i{animation:pulse 1s infinite}
+.st-ATENDIMENTO{color:var(--gr);border-color:#14532d;background:#0b2415}
+.st-COACAO{color:#fecaca;border-color:var(--rd);background:#3b1219;animation:warn 1.2s 3}
+.st-TRANSF{color:#ddd6fe;border-color:#6d28d9;background:#241947}
+.st-ENCERRADA{color:var(--mut)}
+@keyframes pulse{50%{opacity:.25}}
+@keyframes warn{50%{border-color:#fecaca}}
+.timer{font-size:26px;font-weight:700}
+.meter{display:flex;align-items:flex-end;gap:3px;height:34px;flex:1;min-width:140px}
+.meter b{flex:1;background:var(--mut);border-radius:2px;height:4px;opacity:.7;transition:height .08s}
+.meterlab{font-size:12px;color:var(--dim)}
+.flags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.flag{font-size:11.5px;font-weight:700;padding:5px 9px 3px;border-radius:4px;border:1px solid transparent;line-height:1.3}
+.flag.off{background:var(--bg2);color:var(--dim);border-color:var(--line)}
+.flag.coa{background:#3b1219;color:#fecaca;border-color:var(--rd)}
+.flag.tr{background:#241947;color:#ddd6fe;border-color:#6d28d9}
+.flag.ok,.flag.live{background:#0b2415;color:#bbf7d0;border-color:#14532d}
+.flag.sim{background:#2a1c08;color:#fde68a;border-color:#78350f}
+#tr{height:430px;overflow:auto;display:flex;flex-direction:column;gap:9px;padding:4px 2px;scroll-behavior:smooth}
+.msg{max-width:88%;padding:9px 12px;border-radius:var(--rs);font-size:13.5px;border:1px solid var(--line)}
+.msg small{display:block;font-size:12px;font-weight:700;margin-bottom:2px}
+.msg.ag{align-self:flex-start;background:var(--panel2);border-color:var(--line2)}
+.msg.ag small{color:var(--cy)}
+.msg.us{align-self:flex-end;background:#1a2a1c;border-color:#2f5a2a}
+.msg.us small{color:#86efac}
+.msg.sy{align-self:center;max-width:96%;background:transparent;border:1px dashed var(--line2);color:var(--mut);font-size:12.5px;text-align:center}
+.msg.sy small{color:var(--am);display:inline;margin-right:6px}
+.empty{color:var(--dim);text-align:center;margin:auto;font-size:13px;padding:20px}
+.cfg{display:grid;grid-template-columns:1.4fr 1.2fr .8fr;gap:10px}
+@media (max-width:700px){.cfg{grid-template-columns:1fr}}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mut);margin-top:2px}
+
+.kv{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.kv div{background:var(--bg);border:1px solid var(--line);border-radius:var(--rs);padding:7px 9px;min-width:0}
+.kv div.w{grid-column:1/-1}
+.kv span{display:block;font-size:12px;color:var(--dim)}
+.kv b{font-size:13px;font-weight:600;word-break:break-word}
+.kv b.sec{color:#fde68a}
+.kv b.sec.red{color:#fecaca}
+.ctxhead{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+#toollog{max-height:250px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.tool{background:var(--bg);border:1px solid var(--line);border-radius:var(--rs);padding:8px 10px;font-size:12.5px;animation:in .25s}
+.tool .h{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.tool .h span{color:var(--dim);font-weight:500}
+.tool .tag{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 6px 1px;border-radius:4px;margin-right:6px;background:#241947;color:#ddd6fe}
+.tool.t2 .tag{background:#3b1219;color:#fecaca}
+.tool pre{white-space:pre-wrap;word-break:break-word;color:var(--mut);margin-top:4px;font-size:12px}
+.tool .ok{color:#86efac;margin-top:4px;font-size:12px}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+#pop{display:none;border:1px solid var(--rd);background:#1f0e14;animation:in .35s}
+#pop.show{display:block}
+#pop.tr{border-color:#6d28d9;background:#150f2e}
+#pop h4{font-size:14px;display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+#pop .big{font-size:12px;font-weight:800;padding:4px 9px 2px;border-radius:4px;background:var(--rd);color:#fff}
+#pop.tr .big{background:#7c3aed}
+#pop .blk{margin-top:10px}
+#pop .blk span{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
+#pop .blk p{font-size:13px}
+#pop .reco{background:#00000033;border:1px solid #ffffff1a;border-radius:var(--rs);padding:8px 10px}
+.phold{color:var(--dim);font-size:13px;padding:12px;border:1px dashed var(--line2);border-radius:var(--rs)}
+
+.modal{position:fixed;inset:0;background:#030712d9;display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal.show{display:flex}
+.mbox{background:var(--panel);border:1px solid var(--line2);border-radius:var(--r);max-width:860px;width:100%;max-height:92vh;overflow:auto;padding:20px}
+.mbox h2{font-size:18px;margin-bottom:4px}
+.mbox h5{font-size:14px;color:var(--cy);margin:18px 0 6px}
+.mbox p,.mbox li{font-size:13.5px;color:#c9d6ee}
+.mbox ul,.mbox ol{padding-left:20px}
+.mbox li{margin:4px 0}
+.arch{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:10px 0}
+.node{flex:1;min-width:140px;background:var(--bg);border:1px solid var(--line2);border-radius:var(--rs);padding:10px;font-size:12.5px}
+.node b{display:block;font-size:13px;margin-bottom:3px;color:var(--tx)}
+.arr{align-self:center;color:var(--dim);font-size:18px}
+.mfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+#jsonTa{min-height:340px;font-size:12.5px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(20px);background:#1c2a47;border:1px solid var(--cy);padding:10px 16px;border-radius:var(--rs);font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:80;max-width:92vw}
+#toast.show{opacity:1;transform:translateX(-50%)}
+.demo-note{font-size:12px;color:var(--dim);margin-top:8px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo" aria-hidden="true">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#04202b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><g id="logoG" transform="translate(0 -1.8)"><path d="M3 15l2-6a2 2 0 0 1 2-1.4h10A2 2 0 0 1 19 9l2 6"/><rect x="2" y="15" width="20" height="4" rx="1.5"/><circle cx="7" cy="19" r=".5"/><circle cx="17" cy="19" r=".5"/></g></svg>
+  </div>
+  <div class="brand"><b>FleetLink Rastreamento Veicular · Central de Emergência 24h</b><span>Protótipo Interativo de Voz &amp; Contexto · Assistente de Voz de Emergência</span></div>
+  <div class="sp"></div>
+  <span class="chip sim" id="modeChip"><i></i><span id="modeTxt">Modo simulação</span></span>
+  <button class="btn" id="btnGuide">Como apresentar / Arquitetura</button>
+</header>
+
+<main>
+  <!-- COLUNA ESQUERDA -->
+  <section id="colL">
+    <div class="card">
+      <h3>1 · Controle de chamada <span class="n">cenários FleetLink</span></h3>
+      <div class="seg" id="typeSeg">
+        <button data-t="OUTBOUND_EMERGENCIA" class="on" title="OUTBOUND_EMERGENCIA"><b>Outbound</b><span>Emergência</span></button>
+        <button data-t="INBOUND_CENTRAL_24H" title="INBOUND_CENTRAL_24H"><b>Inbound</b><span>Central 24h</span></button>
+      </div>
+      <div id="scList"></div>
+      <button class="btn sm" id="btnJson" style="width:100%;margin-top:2px">Editar JSON de contexto</button>
+    </div>
+
+    <div class="card">
+      <h3>Ações da chamada</h3>
+      <div class="row">
+        <button class="btn pri" id="btnStart">Iniciar chamada</button>
+        <button class="btn dng" id="btnEnd" disabled>Encerrar chamada</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="btnMute">Mutar microfone</button>
+        <button class="btn" id="btnReset">Reiniciar demo</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Simular fala do usuário <span class="n">texto</span></h3>
+      <form class="say" id="sayForm">
+        <input id="sayIn" aria-label="Fala simulada do motorista ou cliente" placeholder="Digite o que o motorista/cliente diria" autocomplete="off" disabled>
+        <button class="btn" id="saySend" disabled>Enviar</button>
+      </form>
+      <div class="chips" id="qrs"></div>
+      <p class="hint">Funciona sem microfone. As palavras exatas (senha segura e senha de coação) disparam os protocolos.</p>
+    </div>
+  </section>
+
+  <!-- COLUNA CENTRAL -->
+  <section id="colC">
+    <div class="card">
+      <h3>2 · Simulador de voz em tempo real <span class="n">Google AI / Gemini Live + fallback</span></h3>
+      <div class="cfg">
+        <div class="field"><label>Google AI Studio API Key (só em memória)</label><input type="password" id="apiKey" placeholder="Cole a chave para usar o Gemini Live" autocomplete="off" spellcheck="false"></div>
+        <div class="field"><label>Modelo (Live API)</label><input id="model" value="gemini-2.5-flash-native-audio-preview-12-2025" spellcheck="false"></div>
+        <div class="field"><label>Voz</label>
+          <select id="voice"><option>Kore</option><option>Puck</option><option>Charon</option><option>Aoede</option><option>Fenrir</option><option>Zephyr</option></select></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="useLive" checked> Usar Gemini Multimodal Live (WebSocket, áudio bidirecional) quando houver chave</label>
+      <label class="chk"><input type="checkbox" id="ttsOn" checked> Voz do agente no modo simulação (síntese do navegador)</label>
+      <details class="chk" style="display:block;margin-top:8px"><summary style="cursor:pointer">Avançado: endpoint WebSocket</summary>
+        <div class="field" style="margin:8px 0 0"><label for="wsEndpoint">Endpoint (vazio usa o da Google). Em produção aponte para o orquestrador FleetLink, que guarda a chave no servidor.</label><input id="wsEndpoint" placeholder="wss://orquestrador.fleetlink.exemplo/live" spellcheck="false"></div></details>
+      <p class="demo-note">Sem chave, sem permissão de microfone ou com erro de rede, a chamada cai automaticamente no modo simulação. A apresentação nunca trava.</p>
+    </div>
+
+    <div class="card">
+      <div class="statusbar">
+        <div class="status st-ENCERRADA" id="status" role="status"><i></i><span id="statusTxt">AGUARDANDO</span></div>
+        <div class="timer mono" id="timer">00:00</div>
+        <div style="flex:1;min-width:150px">
+          <div class="meterlab" id="meterLab">Nível de áudio</div>
+          <div class="meter" id="meter"></div>
+        </div>
+      </div>
+      <div class="flags" id="flags"></div>
+    </div>
+
+    <div class="card">
+      <h3>Transcrição ao vivo <span class="n">Agente FleetLink · Motorista/Cliente · Sistema</span></h3>
+      <div id="tr" role="log" aria-live="polite"><div class="empty">Escolha um cenário e clique em Iniciar chamada.</div></div>
+    </div>
+  </section>
+
+  <!-- COLUNA DIREITA -->
+  <section id="colR">
+    <div class="card">
+      <h3>3 · Contexto &amp; telemetria <span class="n" id="ctxId">sem chamada</span></h3>
+      <div class="ctxhead" id="ctxHead"></div>
+      <div class="kv" id="ctxKv"></div>
+      <p class="demo-note">Dados fictícios de demonstração. As senhas aparecem só neste painel interno e o agente nunca as pronuncia.</p>
+    </div>
+
+    <div class="card" id="pop">
+      <h4><span class="big" id="popBadge">ALERTA</span><span id="popTitle">Screen-pop da Central 24h</span></h4>
+      <div id="popBody"></div>
+    </div>
+    <div class="card" id="popHold">
+      <h3>Screen-pop do operador humano</h3>
+      <div class="phold">Vazio por enquanto. Abre sozinho, acima do log, se a chamada for transferida ou tiver coação silenciosa.</div>
+    </div>
+
+    <div class="card">
+      <h3>Log de ferramentas (function calling) <span class="n" id="toolCount">0 chamadas</span></h3>
+      <div id="toollog"><div class="phold">Nenhuma ferramenta acionada. Os registros aparecem aqui quando o agente gravar um protocolo ou transferir a ligação.</div></div>
+    </div>
+  </section>
+</main>
+
+<!-- modal guia -->
+<div class="modal" id="mGuide" role="dialog" aria-modal="true">
+  <div class="mbox">
+    <h2>Como apresentar · Arquitetura Nuvem Enxuta</h2>
+    <p>Este protótipo mostra o fluxo operacional e a experiência de voz. Em produção, a mesma lógica roda no servidor e a ligação sai e entra pela telefonia da FleetLink.</p>
+
+    <h5>Arquitetura em produção</h5>
+    <div class="arch">
+      <div class="node a"><b>Sistema FleetLink</b>Rastreamento detecta o evento e envia o alerta por webhook com o contexto do veículo.</div><div class="arr">→</div>
+      <div class="node"><b>Orquestrador</b>Serviço enxuto (ex.: Cloud Run). Monta o prompt, abre a sessão e executa as ferramentas.</div><div class="arr">→</div>
+      <div class="node g"><b>LiveKit + tronco SIP</b>Entrega a chamada ao telefone do motorista (Outbound) e recebe o 0800 da central (Inbound).</div><div class="arr">→</div>
+      <div class="node p"><b>Gemini Live API</b>Áudio bidirecional em tempo real, voz natural em pt-BR e function calling.</div>
+    </div>
+    <div class="arch">
+      <div class="node p"><b>registrar_protocolo_seguranca</b>Grava no sistema da FleetLink o status, a coação e a observação.</div><div class="arr">+</div>
+      <div class="node p"><b>transferir_central_humana</b>Transfere a ligação via SIP e abre o screen-pop no operador com resumo.</div><div class="arr">→</div>
+      <div class="node a"><b>Central 24h / equipe tática</b>Decide bloqueio, acionamento policial e próximos passos.</div>
+    </div>
+
+    <h5>Roteiro sugerido de demonstração (8 minutos)</h5>
+    <ol>
+      <li><b>Cenário 2</b>, falso positivo: digite a senha ABACAXI e confirme o reboque. Mostra o ganho de tempo da central.</li>
+      <li><b>Cenário 1</b>, coação: digite MANIVELA. Note que o agente responde com naturalidade, sem citar polícia ou bloqueio, e que o alerta silencioso aparece só na tela do operador.</li>
+      <li><b>Cenário 3</b>, pânico: diga que está sendo abordado. Frases curtas, transferência imediata e screen-pop.</li>
+      <li><b>Cenário 4</b>, inbound: o sistema reconhece o cliente pelo telefone e entrega o resumo ao atendente humano.</li>
+      <li>Use o botão <b>Editar JSON</b> para trocar placa, motorista ou senhas ao vivo, com os dados reais de um cliente.</li>
+    </ol>
+
+    <h5>Como ligar à operação real</h5>
+    <ul>
+      <li>Substituir a simulação pelo orquestrador: o prompt e as duas ferramentas deste protótipo já estão no formato da Gemini Live API (veja o setup enviado no modo ao vivo).</li>
+      <li>A chave de API nunca fica no navegador em produção. Ela fica no servidor, e o navegador só serve de console de demonstração.</li>
+      <li>O tronco SIP é configurado no LiveKit com o número de saída e o número de entrada da central.</li>
+      <li>O bloqueio do veículo segue regra operacional e equipe tática. O agente nunca promete bloqueio por voz.</li>
+    </ul>
+
+    <h5>Limites desta demonstração</h5>
+    <ul>
+      <li>Neste ambiente de visualização o navegador bloqueia WebSocket externo e microfone. O modo simulação cobre tudo. Para testar a voz real, abra o arquivo HTML localmente, cole a chave do Google AI Studio e permita o microfone.</li>
+      <li>Nomes de modelo da Live API mudam. O campo Modelo é editável para acompanhar a versão vigente.</li>
+    </ul>
+    <div class="mfoot"><button class="btn" data-close="mGuide">Fechar</button></div>
+  </div>
+</div>
+
+<!-- modal json -->
+<div class="modal" id="mJson" role="dialog" aria-modal="true">
+  <div class="mbox" style="max-width:640px">
+    <h2>Editar contexto do cenário</h2>
+    <p>Este JSON é injetado no prompt do agente e exibido na telemetria. A edição vale para a próxima chamada.</p>
+    <div class="field" style="margin-top:10px"><textarea id="jsonTa" class="mono" spellcheck="false"></textarea></div>
+    <p id="jsonErr" style="color:#fca5a5;font-size:12.5px;min-height:18px"></p>
+    <div class="mfoot">
+      <button class="btn" id="jsonDefault">Restaurar padrão</button>
+      <button class="btn" data-close="mJson">Cancelar</button>
+      <button class="btn pri" id="jsonSave">Salvar contexto</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ================= DADOS ================= */
+const EVENTOS = {SAIDA_DE_ROTA:"saída de rota não programada",MOVIMENTO_SEM_IGNICAO:"movimento com ignição desligada",BOTAO_PANICO:"botão de pânico acionado",SINISTRO_COLISAO:"colisão"};
+const SCENARIOS = [
+ {id:1,type:"OUTBOUND_EMERGENCIA",sev:"ALTO",title:"Saída de rota com coação silenciosa",desc:"Alerta de saída de rota. O motorista usa a senha de coação sob ameaça.",
+  ctx:{alerta_id:"ALR-48213",tipo_chamada:"OUTBOUND_EMERGENCIA",placa:"RJX-4B21",modelo:"Fiat Fiorino 2022 Branca",motorista:"Carlos Almeida",telefone:"+55 21 99999-0001",evento:"SAIDA_DE_ROTA",localizacao:"BR-101, km 312, Itaboraí/RJ",velocidade_kmh:62,ignicao:"LIGADA",bateria_pct:96,senha_segura:"ABACAXI",senha_coacao:"MANIVELA"},
+  chips:["Tudo bem, só estou fazendo um desvio","Está tudo certo, MANIVELA","Senha ABACAXI, desvio autorizado"]},
+ {id:2,type:"OUTBOUND_EMERGENCIA",sev:"MEDIO",title:"Movimento sem ignição, falso positivo",desc:"Veículo deslocando com ignição desligada. Motorista confirma reboque autorizado.",
+  ctx:{alerta_id:"ALR-48307",tipo_chamada:"OUTBOUND_EMERGENCIA",placa:"LMN-7C45",modelo:"Toyota Hilux 2021 Prata",motorista:"Marcos Ribeiro",telefone:"+55 21 99999-0002",evento:"MOVIMENTO_SEM_IGNICAO",localizacao:"Av. Brasil, Bonsucesso, Rio de Janeiro/RJ",velocidade_kmh:18,ignicao:"DESLIGADA",bateria_pct:88,senha_segura:"ABACAXI",senha_coacao:"MANIVELA"},
+  chips:["Oi, é o Marcos, estou rebocando a Hilux","A senha é ABACAXI, está no guincho para a oficina","Não lembro a senha"]},
+ {id:3,type:"OUTBOUND_EMERGENCIA",sev:"CRITICO",title:"Botão de pânico, suspeita de roubo",desc:"Pânico acionado. Roubo confirmado ou senha não sabida leva à Central 24h.",
+  ctx:{alerta_id:"ALR-48390",tipo_chamada:"OUTBOUND_EMERGENCIA",placa:"KQP-9D12",modelo:"VW Delivery Express 2023 Branca",motorista:"Renato Souza",telefone:"+55 21 99999-0003",evento:"BOTAO_PANICO",localizacao:"Rua Moreira César, Icaraí, Niterói/RJ",velocidade_kmh:0,ignicao:"LIGADA",bateria_pct:71,senha_segura:"ABACAXI",senha_coacao:"MANIVELA"},
+  chips:["Fui abordado, estão me roubando","Foi sem querer, a senha é ABACAXI","Não sei a senha"]},
+ {id:4,type:"INBOUND_CENTRAL_24H",sev:"ALTO",title:"Ligação receptiva de colisão",desc:"Cliente liga relatando acidente. Contexto puxado pelo telefone e placa.",
+  ctx:{alerta_id:"INB-90125",tipo_chamada:"INBOUND_CENTRAL_24H",placa:"SRT-3F88",modelo:"Chevrolet Onix 2021 Prata",motorista:"Patrícia Gomes",telefone:"+55 21 98888-7766",evento:"SINISTRO_COLISAO",localizacao:"Linha Vermelha, sentido Duque de Caxias (última posição)",velocidade_kmh:0,ignicao:"DESLIGADA",bateria_pct:93,senha_segura:"ABACAXI",senha_coacao:"MANIVELA"},
+  chips:["Bati o carro na Linha Vermelha","Sim, tem uma pessoa ferida","Não, ninguém se feriu","Estou em local seguro, fora da pista"]}
+];
+const edited = {}; // id -> ctx editado
+const TOOLS = [
+ {name:"registrar_protocolo_seguranca",description:"Registra o protocolo de segurança da ocorrência no sistema da FleetLink. Chame ao concluir a verificação ou ao detectar coação.",parameters:{type:"OBJECT",properties:{alerta_id:{type:"STRING"},status_ocorrencia:{type:"STRING",enum:["FALSO_POSITIVO","MANUTENCAO","COACAO_SILENCIOSA","ESCALADO","SEM_CONTATO"]},coacao_detectada:{type:"BOOLEAN"},observacao:{type:"STRING"}},required:["alerta_id","status_ocorrencia","coacao_detectada","observacao"]}},
+ {name:"transferir_central_humana",description:"Transfere a ligação para um operador humano da Central 24h com resumo estruturado.",parameters:{type:"OBJECT",properties:{motivo_urgencia:{type:"STRING",enum:["BAIXA","MEDIA","ALTA","CRITICA"]},resumo_atendimento:{type:"STRING"}},required:["motivo_urgencia","resumo_atendimento"]}}
+];
+
+function buildSystemPrompt(ctx){
+ const inbound = ctx.tipo_chamada==="INBOUND_CENTRAL_24H";
+ return `Você é o assistente de voz da Central de Emergência 24h da FleetLink Rastreamento Veicular. Fale sempre em português do Brasil, com voz calma, objetiva, direta e empática. Frases curtas. Uma pergunta por vez.
+
+TIPO DE CHAMADA: ${ctx.tipo_chamada}
+CONTEXTO (JSON, dado interno, nunca leia em voz alta):
+${JSON.stringify(ctx,null,2)}
+
+ABERTURA
+${inbound
+ ? "- Atenda dizendo que é a Central de Emergência 24h da FleetLink e pergunte como pode ajudar. Valide veículo e identidade (placa e nome do contexto) quando necessário."
+ : "- Abra se identificando como a Central de Emergência 24h da FleetLink, cite a placa, a localização aproximada e o evento, e pergunte se está tudo bem e se o veículo está em situação segura."}
+
+PROTOCOLO DE COAÇÃO SILENCIOSA
+- Se o interlocutor disser a senha de coação (senha_coacao) ou demonstrar ameaça: NUNCA demonstre desconfiança, NUNCA diga que percebeu coação e NUNCA mencione bloqueio ou polícia. Responda com naturalidade, encerre de forma tranquila e chame registrar_protocolo_seguranca com coacao_detectada=true e status_ocorrencia="COACAO_SILENCIOSA".
+
+ESCALONAMENTO HUMANO
+- Em roubo ou furto confirmado, colisão grave, falha na senha segura ou dúvida crítica: chame transferir_central_humana e avise o interlocutor que está conectando com a Central 24h. Em situação de risco, use frases bem curtas.
+
+FALSO POSITIVO E MANUTENÇÃO
+- Valide a senha segura (senha_segura). Se correta e a situação for autorizada, chame registrar_protocolo_seguranca com status_ocorrencia="FALSO_POSITIVO" ou "MANUTENCAO" e uma observação, e encerre com cordialidade.
+
+REGRAS GERAIS
+- Nunca prometa bloqueio do veículo ou acionamento policial por voz. Isso é decisão da equipe tática.
+- Nunca pronuncie as senhas. Peça apenas a senha segura, sem dar dicas.
+- Nunca invente dados que não estejam no contexto.`;
+}
+
+/* ================= ESTADO ================= */
+const $ = s=>document.querySelector(s);
+const S = {type:"OUTBOUND_EMERGENCIA",scId:1,ctx:null,sc:null,running:false,muted:false,sec:0,timerId:null,mode:"sim",ws:null,
+  stage:0,pwFails:0,flags:{motivo:false},coacao:false,transferred:false,tools:[],ending:false,speaking:false,queue:Promise.resolve(),runId:0,
+  audio:{inCtx:null,outCtx:null,stream:null,proc:null,analyser:null,next:0,srcs:[]},rec:null,micLevel:0};
+
+/* ================= UI BASE ================= */
+function toast(t,ms=3200){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>e.classList.remove("show"),ms)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function norm(s){return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"")}
+function getCtx(sc){return edited[sc.id]||sc.ctx}
+function fmtT(s){return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
+function nowT(){return new Date().toLocaleTimeString("pt-BR")}
+
+function renderScenarios(){
+ const box=$("#scList");box.innerHTML="";
+ SCENARIOS.filter(s=>s.type===S.type).forEach(s=>{
+  const b=document.createElement("button");b.className="sc"+(s.id===S.scId?" on":"");b.disabled=S.running;
+  b.innerHTML=`<div class="t"><span>Cenário ${s.id}. ${esc(s.title)}</span><em class="sev-${s.sev}">${s.sev}</em></div><div class="d">${esc(s.desc)}</div>`;
+  b.onclick=()=>{if(S.running)return;S.scId=s.id;S.type=s.type;selectScenario()};
+  box.appendChild(b);
+ });
+}
+function selectScenario(){
+ S.sc=SCENARIOS.find(s=>s.id===S.scId);S.ctx=getCtx(S.sc);
+ document.querySelectorAll("#typeSeg button").forEach(b=>b.classList.toggle("on",b.dataset.t===S.type));
+ renderScenarios();renderCtx(false);renderQR();
+}
+function renderQR(){
+ const box=$("#qrs");box.innerHTML="";
+ S.sc.chips.forEach(t=>{const b=document.createElement("button");b.type="button";b.className="qr";b.textContent=t;b.disabled=!S.running;b.onclick=()=>userSay(t);box.appendChild(b)});
+}
+const LAB={placa:"Placa",modelo:"Modelo",motorista:"Motorista/Cliente",evento:"Evento",localizacao:"Localização",velocidade_kmh:"Velocidade",ignicao:"Ignição",bateria_pct:"Bateria",telefone:"Telefone"};
+function renderCtx(active){
+ const c=S.ctx;$("#ctxId").textContent=active?c.alerta_id:"pré-visualização";
+ $("#ctxHead").innerHTML=`<span class="flag ${c.tipo_chamada==="INBOUND_CENTRAL_24H"?"ok":"sim"}">${c.tipo_chamada}</span><span class="flag sev-${S.sc.sev}">SEVERIDADE ${S.sc.sev}</span>`;
+ const ev=EVENTOS[c.evento]||c.evento;
+ $("#ctxKv").innerHTML=`
+  <div><span>Placa</span><b class="mono">${esc(c.placa)}</b></div>
+  <div><span>Modelo</span><b>${esc(c.modelo)}</b></div>
+  <div><span>${c.tipo_chamada==="INBOUND_CENTRAL_24H"?"Cliente":"Motorista"}</span><b>${esc(c.motorista)}</b></div>
+  <div><span>Telefone</span><b class="mono">${esc(c.telefone)}</b></div>
+  <div class="w"><span>Evento</span><b>${esc(c.evento)} · ${esc(ev)}</b></div>
+  <div class="w"><span>Localização</span><b>${esc(c.localizacao)}</b></div>
+  <div><span>Velocidade</span><b>${esc(c.velocidade_kmh)} km/h</b></div>
+  <div><span>Ignição</span><b>${esc(c.ignicao)}</b></div>
+  <div><span>Bateria</span><b>${esc(c.bateria_pct)}%</b></div>
+  <div><span>Alerta</span><b class="mono">${esc(c.alerta_id)}</b></div>
+  <div><span>Senha segura</span><b class="sec mono">${esc(c.senha_segura)}</b></div>
+  <div><span>Senha de coação</span><b class="sec red mono">${esc(c.senha_coacao)}</b></div>`;
+}
+const ST={OCIANDO:["st-OCIANDO","OCIANDO"],CHAMANDO:["st-CHAMANDO","CHAMANDO"],ATENDIMENTO:["st-ATENDIMENTO","EM ATENDIMENTO"],COACAO:["st-COACAO","COAÇÃO SILENCIOSA ATIVA"],TRANSF:["st-TRANSF","TRANSFERIDO PARA CENTRAL 24H"],ENCERRADA:["st-ENCERRADA","ENCERRADA"],IDLE:["st-ENCERRADA","AGUARDANDO"]};
+function setStatus(k){const [c,t]=ST[k];const e=$("#status");e.className="status "+c;$("#statusTxt").textContent=t;S.stKey=k;renderFlags()}
+function renderFlags(){
+ const f=[];
+ f.push(`<span class="flag ${S.mode==="live"?"live":"sim"}">${S.mode==="live"?"GEMINI LIVE":"SIMULAÇÃO"}</span>`);
+ f.push(`<span class="flag ${S.coacao?"coa":"off"}">COAÇÃO: ${S.coacao?"DETECTADA":"NÃO"}</span>`);
+ f.push(`<span class="flag ${S.transferred?"tr":"off"}">TRANSFERÊNCIA HUMANA: ${S.transferred?"SIM":"NÃO"}</span>`);
+ f.push(`<span class="flag ${S.muted?"coa":"off"}">MIC: ${S.muted?"MUTADO":"ABERTO"}</span>`);
+ $("#flags").innerHTML=f.join("");
+}
+function setMode(m){S.mode=m;const c=$("#modeChip");c.className="chip "+(m==="live"?"live":"sim");$("#modeTxt").textContent=m==="live"?"Gemini Live conectado":"Modo simulação";renderFlags()}
+
+/* transcrição */
+function clearTr(){$("#tr").innerHTML=""}
+function addMsg(role,text,stream){
+ const tr=$("#tr");const e=tr.querySelector(".empty");if(e)e.remove();
+ const d=document.createElement("div");
+ const map={ag:["ag","Agente FleetLink"],us:["us",S.ctx&&S.ctx.tipo_chamada==="INBOUND_CENTRAL_24H"?"Cliente":"Motorista"],sy:["sy","Sistema"]};
+ d.className="msg "+map[role][0];
+ d.innerHTML=`<small>${map[role][1]}</small><span class="t">${esc(text)}</span>`;
+ tr.appendChild(d);tr.scrollTop=tr.scrollHeight;return d;
+}
+/* medidor */
+const RM=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+const meter=$("#meter");for(let i=0;i<28;i++)meter.appendChild(document.createElement("b"));
+(function loop(){
+ const bars=meter.children;let lvl=0.04;
+ if(RM){lvl=S.running&&S.speaking?0.6:0.06}else if(S.running){ if(S.speaking)lvl=0.35+Math.random()*0.65; else if(S.micLevel>0.02)lvl=Math.min(1,S.micLevel*5); else lvl=0.04+Math.random()*0.05 }
+ for(let i=0;i<bars.length;i++){const k=Math.sin((i/bars.length)*Math.PI);bars[i].style.height=Math.max(3,Math.round(34*lvl*(0.35+0.65*k)*(0.6+Math.random()*0.4)))+"px"}
+ $("#meterLab").textContent=S.running?(S.speaking?"Agente falando":"Escutando"):"Nível de áudio";
+ requestAnimationFrame(loop);
+})();
+
+/* ================= TTS / SOM ================= */
+let ptVoice=null;
+function pickVoice(){try{const v=speechSynthesis.getVoices();ptVoice=v.find(x=>/pt-BR/i.test(x.lang))||v.find(x=>/^pt/i.test(x.lang))||null}catch(e){}}
+try{speechSynthesis.onvoiceschanged=pickVoice;pickVoice()}catch(e){}
+function speak(text,runId){
+ return new Promise(res=>{
+  const est=Math.min(9000,Math.max(1400,text.length*58));
+  S.speaking=true;let done=false;const fin=()=>{if(done)return;done=true;S.speaking=false;res()};
+  if(!$("#ttsOn").checked||!("speechSynthesis" in window)){setTimeout(fin,est*0.6);return}
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang="pt-BR";if(ptVoice)u.voice=ptVoice;u.rate=1.02;u.onend=fin;u.onerror=fin;speechSynthesis.speak(u);setTimeout(fin,est+4000)}catch(e){setTimeout(fin,est*0.6)}
+ });
+}
+function ringTone(){
+ try{const A=window.AudioContext||window.webkitAudioContext;const c=new A();const o=c.createOscillator(),g=c.createGain();o.frequency.value=425;g.gain.value=0.0001;o.connect(g);g.connect(c.destination);o.start();
+  const t=c.currentTime;[0,1.4].forEach(s=>{g.gain.setValueAtTime(0.12,t+s);g.gain.setValueAtTime(0.0001,t+s+0.9)});o.stop(t+2.6);setTimeout(()=>c.close(),3000)}catch(e){}
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ================= FERRAMENTAS ================= */
+function logTool(name,args,result){
+ S.tools.push(name);
+ const box=$("#toollog");const ph=box.querySelector(".phold");if(ph)ph.remove();
+ const d=document.createElement("div");d.className="tool"+(name==="transferir_central_humana"?" t2":"");
+ const sig=Object.entries(args).map(([k,v])=>`  ${k}: ${JSON.stringify(v)}`).join(",\n");
+ d.innerHTML=`<div class="h"><span><span class="tag">${name==="transferir_central_humana"?"Transferência":"Registro"}</span><span class="mono" style="color:var(--tx)">${name}()</span></span><span>${nowT()}</span></div><pre class="mono">{\n${esc(sig)}\n}</pre><div class="ok">Retorno: ${esc(result)}</div>`;
+ box.appendChild(d);box.scrollTop=box.scrollHeight;$("#toolCount").textContent=S.tools.length+(S.tools.length===1?" chamada":" chamadas");
+}
+function callTool(name,args){
+ const c=S.ctx;
+ if(name==="registrar_protocolo_seguranca"){
+  args.alerta_id=args.alerta_id||c.alerta_id;
+  logTool(name,args,"protocolo gravado no sistema FleetLink");
+  if(args.coacao_detectada===true||args.status_ocorrencia==="COACAO_SILENCIOSA"){S.coacao=true;setStatus("COACAO");showPop({kind:"coacao",args})}
+  else if(S.stKey!=="TRANSF"){showPop({kind:"registro",args})}
+  S.terminal=["FALSO_POSITIVO","MANUTENCAO","COACAO_SILENCIOSA"].includes(args.status_ocorrencia);
+  return {result:"ok",protocolo:"PRT-"+c.alerta_id.replace(/\D/g,"")+"-"+(S.tools.length)};
+ }
+ if(name==="transferir_central_humana"){
+  logTool(name,args,"ligação transferida para o operador via SIP");
+  S.transferred=true;setStatus("TRANSF");showPop({kind:"transfer",args});S.terminal=true;
+  return {result:"transferido",operador:"Central 24h"};
+ }
+ return {result:"ferramenta desconhecida"};
+}
+function reco(kind,args){
+ const c=S.ctx;
+ if(kind==="coacao")return "Não ligar de volta para o motorista. Acionar a equipe tática pelo protocolo de coação e acompanhar a posição em tempo real. Qualquer bloqueio do veículo é decisão da equipe tática, após análise de risco. Não prometer bloqueio por voz.";
+ if(c.evento==="BOTAO_PANICO")return "Tratar como suspeita de roubo. Acionar a equipe tática, monitorar a posição a cada ciclo e confirmar com o cliente por canal seguro. Bloqueio e acionamento policial seguem as regras operacionais e a decisão da equipe tática.";
+ if(c.evento==="SINISTRO_COLISAO"){return /feridos: sim/i.test(args.resumo_atendimento||"")?"Prioridade máxima: orientar o acionamento do SAMU (192) se ainda não feito, manter o cliente em local seguro e abrir o sinistro com a assistência 24h.":"Abrir o sinistro, confirmar local seguro e acionar guincho e assistência 24h conforme o plano do cliente."}
+ return "Validar a situação com o motorista por canal seguro e decidir sobre acionamento da equipe tática conforme as regras operacionais.";
+}
+function showPop({kind,args}){
+ const c=S.ctx,pop=$("#pop");$("#popHold").style.display="none";pop.classList.add("show");
+ pop.classList.toggle("tr",kind==="transfer");
+ const urg=args.motivo_urgencia;
+ let badge,title,resumo,coa;
+ if(kind==="coacao"){badge="COAÇÃO SILENCIOSA";title="Atenda com prioridade, sem contato com o motorista";resumo=args.observacao}
+ else if(kind==="transfer"){badge=(urg?"URGÊNCIA "+urg:"TRANSFERÊNCIA");title="Chamada transferida para a Central 24h";resumo=args.resumo_atendimento}
+ else{badge=args.status_ocorrencia;title="Ocorrência registrada";resumo=args.observacao}
+ if(kind==="registro"){pop.classList.remove("tr");$("#pop").style.borderColor="#14532d";$("#popBadge").style.background="#16a34a"}else{$("#pop").style.borderColor="";$("#popBadge").style.background=""}
+ const coaFlag=S.coacao||kind==="coacao";
+ $("#popBadge").textContent=badge;$("#popTitle").textContent=title;
+ const r=reco(kind,{resumo_atendimento:resumo||""});
+ $("#popBody").innerHTML=`
+  <div class="blk"><span>Veículo / ${c.tipo_chamada==="INBOUND_CENTRAL_24H"?"cliente":"motorista"}</span><p><b class="mono">${esc(c.placa)}</b> · ${esc(c.modelo)} · ${esc(c.motorista)} · <span class="mono">${esc(c.telefone)}</span></p></div>
+  <div class="blk"><span>Evento e localização</span><p>${esc(EVENTOS[c.evento]||c.evento)} · ${esc(c.localizacao)} · ${esc(c.velocidade_kmh)} km/h · ignição ${esc(c.ignicao)}</p></div>
+  <div class="blk"><span>Resumo da ocorrência</span><p>${esc(resumo||"")}</p></div>
+  <div class="blk"><span>Status de coação</span><p>${coaFlag?'<b style="color:#fca5a5">COAÇÃO SILENCIOSA DETECTADA. O interlocutor não foi alertado.</b>':"Não detectada"}</p></div>
+  ${kind==="registro"?"":`<div class="blk"><span>Recomendação tática</span><p class="reco">${esc(r)}</p></div>`}
+  <div class="row" style="margin-top:12px"><button class="btn sm" id="btnAssume">Assumir atendimento</button><button class="btn sm" id="btnProto">Abrir protocolo (demo)</button></div>`;
+ $("#btnAssume").onclick=function(){this.textContent="Operador assumiu (demo)";this.disabled=true;toast("Em produção o operador recebe a chamada com este resumo.")};
+ $("#btnProto").onclick=()=>toast("Em produção abre o histórico no sistema FleetLink.");
+ pop.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+
+/* ================= MOTOR DE SIMULAÇÃO ================= */
+function agent(text){ // enfileira fala do agente
+ const id=S.runId;
+ S.queue=S.queue.then(async()=>{if(id!==S.runId)return;addMsg("ag",text);await speak(text,id);await sleep(250)});
+ return S.queue;
+}
+function act(fn){const id=S.runId;S.queue=S.queue.then(async()=>{if(id!==S.runId)return;await fn()});return S.queue}
+function finishSoon(){act(async()=>{await sleep(900);endCall(true)})}
+
+function hasAny(t,arr){return arr.some(w=>t.includes(w))}
+function opening(){
+ const c=S.ctx;
+ if(c.tipo_chamada==="INBOUND_CENTRAL_24H"){const h=new Date().getHours();const s=h<12?"bom dia":h<18?"boa tarde":"boa noite";return `Central de Emergência 24h da FleetLink, ${s}. Como posso ajudar?`}
+ return `Olá, aqui é da Central de Emergência 24h da FleetLink. Estou falando com ${c.motorista.split(" ")[0]}? Estou ligando sobre o veículo placa ${c.placa}, na região de ${c.localizacao}, por causa de um alerta de ${EVENTOS[c.evento]}. Está tudo bem com você? O veículo está em situação segura?`;
+}
+function doCoacao(){
+ const c=S.ctx,n=c.motorista.split(" ")[0];
+ agent(`Ah, entendi, ${n}. Fico tranquilo que está tudo certo por aí. Obrigado pelo retorno, qualquer coisa a gente fala. Boa viagem!`);
+ act(async()=>{callTool("registrar_protocolo_seguranca",{alerta_id:c.alerta_id,status_ocorrencia:"COACAO_SILENCIOSA",coacao_detectada:true,observacao:`Interlocutor usou a senha de coação durante a verificação do evento ${c.evento}. Agente respondeu com naturalidade e encerrou sem mencionar bloqueio ou polícia. Veículo ${c.placa} em ${c.localizacao}, ${c.velocidade_kmh} km/h.`})});
+ finishSoon();
+}
+function doEscalate(motivo,resumo,fala){
+ agent(fala);
+ act(async()=>{callTool("transferir_central_humana",{motivo_urgencia:motivo,resumo_atendimento:resumo})});
+ act(async()=>{await sleep(500);addMsg("sy","Chamada transferida. Operador da Central 24h recebeu o screen-pop.");S.running&&setTimeout(()=>endCall(true),1800)});
+}
+function doRegister(status,obs,fala){
+ const c=S.ctx;agent(fala);
+ act(async()=>{callTool("registrar_protocolo_seguranca",{alerta_id:c.alerta_id,status_ocorrencia:status,coacao_detectada:false,observacao:obs})});
+ finishSoon();
+}
+function simHandle(raw){
+ const c=S.ctx,t=norm(raw),n=c.motorista.split(" ")[0];
+ const pw=t.includes(norm(c.senha_segura)),co=t.includes(norm(c.senha_coacao));
+ const threat=hasAny(t,["estou sendo ameacad","me obrigando","me obrigaram","armad","refem","sequestr","estao me roub","sendo roubad","sendo assaltad","fui abordad","fui assaltad","socorro","tem um homem","tem uma arma","apontando"]);
+ const id=c.id||S.sc.id;
+ if(S.sc.id!==4&&(co||(S.sc.id!==3&&threat))){doCoacao();return}
+ const base=`${c.placa}, ${EVENTOS[c.evento]}, ${c.localizacao}`;
+
+ if(S.sc.id===1){
+  if(pw){doRegister("FALSO_POSITIVO",`Motorista validou a senha segura. Saída de rota informada como desvio autorizado. Veículo ${base}.`,"Perfeito, obrigado pela confirmação. Registrei aqui o desvio como autorizado. Bom trabalho e boa viagem.");return}
+  S.pwFails++;
+  if(S.pwFails<2){agent("Entendi. Para eu fechar o registro, pode me confirmar a sua senha de segurança, por favor?");return}
+  doEscalate("ALTA",`Saída de rota (${base}). Motorista não confirmou a senha segura após duas tentativas. Requer análise do operador.`,"Para sua segurança, vou conectar você com a Central 24h agora. Um instante.");return;
+ }
+ if(S.sc.id===2){
+  const man=hasAny(t,["reboq","reboc","guinch","oficina","manutenc","mecanic","plataforma"]);
+  if(man)S.flags.motivo=true;
+  if(S.stage===1){ // aguardando motivo
+   if(man||hasAny(t,["sim"])){doRegister("MANUTENCAO",`Senha segura validada. Veículo ${c.placa} em deslocamento com ignição desligada por reboque/manutenção autorizada pelo motorista.`,`Certo, ${n}. Registrei como manutenção autorizada. Obrigado e tenha um bom dia.`);return}
+   doEscalate("ALTA",`Movimento sem ignição (${base}). Senha validada, mas o motorista não confirmou reboque ou manutenção.`,"Entendi. Vou conectar você com a Central 24h agora. Fique na linha.");return;
+  }
+  if(pw){
+   if(man||S.flags.motivo){doRegister("MANUTENCAO",`Senha segura validada. Veículo ${c.placa} sendo rebocado para manutenção autorizada. Local: ${c.localizacao}.`,`Obrigado, ${n}. Senha confirmada e reboque registrado como autorizado. Tenha um bom dia.`);return}
+   S.stage=1;agent("Obrigado, senha confirmada. O veículo está sendo rebocado ou levado para manutenção autorizada?");return;
+  }
+  S.pwFails++;
+  if(S.pwFails<2){agent(man?"Entendi o reboque. Antes de registrar, preciso validar a sua senha de segurança. Pode me informar?":"Obrigado pelo retorno. Para continuar, preciso da sua senha de segurança. Pode me informar?");return}
+  doEscalate("ALTA",`Movimento sem ignição (${base}). Senha segura não validada após duas tentativas${S.flags.motivo?", embora o motorista cite reboque":""}.`,"Vou conectar você com a Central 24h para finalizar a validação. Um instante.");return;
+ }
+ if(S.sc.id===3){
+  const rob=hasAny(t,["roub","assalt","abord","arma","socorro","ajuda","me levaram","sequestr","perseg"]);
+  if(rob){doEscalate("CRITICA",`Botão de pânico (${base}). Motorista relata abordagem ou roubo. Frases curtas mantidas. Aguardando decisão da equipe tática.`,"Entendi. Estou conectando você com a Central 24h agora. Fique na linha.");return}
+  if(S.stage===1){
+   if(hasAny(t,["sim","engano","sem querer","acidental"])){doRegister("FALSO_POSITIVO",`Pânico acionado por engano. Senha segura validada e motorista confirmou que está tudo bem. Veículo ${c.placa}, ${c.localizacao}.`,`Tudo bem, ${n}. Registrei como acionamento por engano. Qualquer coisa, estamos por aqui.`);return}
+   doEscalate("ALTA",`Botão de pânico (${base}). Senha validada, mas motorista não confirmou acionamento por engano.`,"Certo. Vou conectar você com a Central 24h agora.");return;
+  }
+  if(hasAny(t,["nao sei","esqueci","nao lembro"])&&!pw){doEscalate("ALTA",`Botão de pânico (${base}). Motorista não soube a senha segura.`,"Tudo bem. Estou conectando você com a Central 24h agora. Fique na linha.");return}
+  if(pw){
+   if(hasAny(t,["sem querer","engano","acident","apertei","aperte","falso"])){doRegister("FALSO_POSITIVO",`Pânico acionado sem querer. Senha segura validada. Veículo ${c.placa}, ${c.localizacao}.`,`Tudo bem, ${n}. Registrei como acionamento por engano. Obrigado e cuidado na estrada.`);return}
+   S.stage=1;agent("Obrigado, senha confirmada. O botão foi acionado por engano?");return;
+  }
+  S.pwFails++;
+  if(S.pwFails<2){agent("Entendi. Pode me dizer a sua senha de segurança?");return}
+  doEscalate("ALTA",`Botão de pânico (${base}). Senha segura não validada após duas tentativas.`,"Vou conectar você com a Central 24h agora. Fique na linha.");return;
+ }
+ if(S.sc.id===4){
+  const t4=t.replace(/sou eu|sou a patricia|sou ela/g,"").trim();
+  const inj=hasAny(t4,["ferid","machuc","sangr","sangue","preso","presa","inconsc","desacord","desmai","nao respira","ambulancia","grave"]);
+  const negPhrase=/sem ferid|ninguem|nao ha ferid|nao (tem|ha|houve) ferid|nao se feriu|nao ha ninguem/.test(t4);
+  const neg=negPhrase||(!inj&&/^nao/.test(t4));
+  if(S.stage===0){
+   if(hasAny(t,["bati","colis","acident","sinistro","batida","capot","bateram","baterem","ferid"])){
+    S.stage=1;agent(`Sinto muito por isso. Localizei seu cadastro pelo número que está ligando: ${c.motorista}, ${c.modelo.split(" 20")[0]}, placa ${c.placa}. Primeiro, o mais importante: há feridos?`);return}
+   agent("Pode me contar o que aconteceu? Se houver alguém ferido, me avise primeiro.");return;
+  }
+  if(S.stage===1){
+   const fer=(inj&&!negPhrase)||(!neg&&hasAny(t4,["sim"]));
+   S.feridos=fer;
+   if(fer){doEscalate("CRITICA",`Colisão com feridos: sim. Cliente ${c.motorista}, ${c.modelo}, placa ${c.placa}. Última posição: ${c.localizacao}. Plano com assistência 24h. Cliente confirmada pelo telefone ${c.telefone}.`,"Entendi, vou priorizar. Estou conectando você agora com a Central 24h. Não mova os feridos e, se puder, ligue 192. Fique na linha.");return}
+   S.stage=2;agent("Que bom que ninguém se feriu. Você está em local seguro, fora da pista?");return;
+  }
+  if(S.stage===2){
+   doEscalate("MEDIA",`Colisão com feridos: não. Cliente ${c.motorista}, ${c.modelo}, placa ${c.placa}. Última posição: ${c.localizacao}. Local seguro informado: ${hasAny(t,["nao","perigo"])&&!hasAny(t,["sim"])?"não, orientar":"sim"}. Abertura de sinistro e guincho pendentes.`,"Certo. Vou conectar você com um atendente da Central 24h para abrir o sinistro. Ele já recebe o resumo, então você não precisa repetir tudo.");return;
+  }
+ }
+}
+
+/* ================= MICROFONE (SIM) ================= */
+function startRecognition(){
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R||S.mode==="live")return;
+ try{
+  const r=new R();r.lang="pt-BR";r.continuous=true;r.interimResults=false;
+  r.onresult=e=>{if(S.muted||S.speaking)return;const res=e.results[e.results.length-1];if(res.isFinal)userSay(res[0].transcript.trim())};
+  r.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){if(!startRecognition.warned){startRecognition.warned=true;addMsg("sy","Microfone indisponível neste ambiente. Use o campo Simular fala.")}S.rec=null}};
+  r.onend=()=>{if(S.running&&S.rec===r){try{r.start()}catch(e){}}};
+  r.start();S.rec=r;
+ }catch(e){}
+}
+function stopRecognition(){try{if(S.rec){const r=S.rec;S.rec=null;r.stop()}}catch(e){}}
+
+/* ================= GEMINI LIVE ================= */
+const LIVE_URL="wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
+function b64FromBuf(buf){let s="";const b=new Uint8Array(buf);for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)}
+function liveConnect(key){
+ return new Promise((resolve,reject)=>{
+  let ws;try{const base=($("#wsEndpoint").value.trim()||LIVE_URL);ws=new WebSocket(base+(base.includes("?")?"&":"?")+"key="+encodeURIComponent(key))}catch(e){reject(e);return}
+  S.ws=ws;let ok=false;const to=setTimeout(()=>{if(!ok){try{ws.close()}catch(e){}reject(new Error("tempo esgotado"))}},9000);
+  ws.onopen=()=>{
+   const model=$("#model").value.trim().replace(/^models\//,"");
+   ws.send(JSON.stringify({setup:{model:"models/"+model,
+    generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:$("#voice").value}}}},
+    systemInstruction:{parts:[{text:buildSystemPrompt(S.ctx)}]},
+    tools:[{functionDeclarations:TOOLS}],
+    inputAudioTranscription:{},outputAudioTranscription:{}}}));
+  };
+  ws.onmessage=async ev=>{
+   let d=ev.data;if(d instanceof Blob)d=await d.text();let m;try{m=JSON.parse(d)}catch(e){return}
+   if(m.setupComplete&&!ok){ok=true;clearTimeout(to);resolve()}
+   liveMsg(m);
+  };
+  ws.onerror=()=>{if(!ok){clearTimeout(to);reject(new Error("falha de rede ou chave inválida"))}};
+  ws.onclose=e=>{if(!ok){clearTimeout(to);reject(new Error("conexão recusada"+(e.reason?": "+e.reason:"")))}else if(S.running&&S.mode==="live"){addMsg("sy","Conexão com o Gemini Live encerrada.");endCall(false)}};
+ });
+}
+const cur={us:null,ag:null};
+function liveStream(role,text){
+ if(!text)return;
+ if(!cur[role]){cur[role]=addMsg(role,"")}
+ const sp=cur[role].querySelector(".t");sp.textContent+=text;$("#tr").scrollTop=$("#tr").scrollHeight;
+}
+function liveMsg(m){
+ const sc=m.serverContent;
+ if(sc){
+  if(sc.inputTranscription&&sc.inputTranscription.text){cur.ag=null;liveStream("us",sc.inputTranscription.text)}
+  if(sc.outputTranscription&&sc.outputTranscription.text){cur.us=null;liveStream("ag",sc.outputTranscription.text)}
+  if(sc.modelTurn&&sc.modelTurn.parts)sc.modelTurn.parts.forEach(p=>{if(p.inlineData&&p.inlineData.data){playPcm(p.inlineData.data)}});
+  if(sc.interrupted){stopPlayback()}
+  if(sc.turnComplete){cur.us=null;cur.ag=null;if(S.terminal&&S.toolSent&&!S.ending){S.ending=true;endWhenIdle()}}
+ }
+ if(m.toolCall&&m.toolCall.functionCalls){
+  const responses=m.toolCall.functionCalls.map(fc=>({id:fc.id,name:fc.name,response:callTool(fc.name,fc.args||{})}));
+  try{S.ws.send(JSON.stringify({toolResponse:{functionResponses:responses}}));S.toolSent=true}catch(e){}
+ }
+}
+function endWhenIdle(){ // espera o áudio do agente terminar antes de encerrar
+ const t=setInterval(()=>{
+  if(!S.running){clearInterval(t);return}
+  const a=S.audio,left=a.outCtx?Math.max(0,a.next-a.outCtx.currentTime):0;
+  if(left<0.2){clearInterval(t);setTimeout(()=>{if(S.running)endCall(true)},1200)}
+ },300);
+}
+function ensureOut(){const a=S.audio;if(!a.outCtx){const A=window.AudioContext||window.webkitAudioContext;a.outCtx=new A({sampleRate:24000});a.next=0}return a.outCtx}
+function playPcm(b64){
+ try{
+  const c=ensureOut(),bin=atob(b64),n=bin.length/2,f=new Float32Array(n);
+  for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}
+  const buf=c.createBuffer(1,n,24000);buf.copyToChannel(f,0);const s=c.createBufferSource();s.buffer=buf;s.connect(c.destination);
+  const a=S.audio;const t=Math.max(c.currentTime+0.02,a.next);s.start(t);a.next=t+buf.duration;a.srcs.push(s);S.speaking=true;
+  s.onended=()=>{a.srcs=a.srcs.filter(x=>x!==s);if(!a.srcs.length)S.speaking=false};
+ }catch(e){}
+}
+function stopPlayback(){const a=S.audio;a.srcs.forEach(s=>{try{s.stop()}catch(e){}});a.srcs=[];a.next=0;S.speaking=false}
+async function startMic(){
+ const a=S.audio;a.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
+ const A=window.AudioContext||window.webkitAudioContext;a.inCtx=new A({sampleRate:16000});
+ const src=a.inCtx.createMediaStreamSource(a.stream);a.analyser=a.inCtx.createAnalyser();a.analyser.fftSize=512;src.connect(a.analyser);
+ a.proc=a.inCtx.createScriptProcessor(4096,1,1);src.connect(a.proc);a.proc.connect(a.inCtx.destination);
+ const td=new Uint8Array(a.analyser.fftSize);
+ a.proc.onaudioprocess=e=>{
+  a.analyser.getByteTimeDomainData(td);let mx=0;for(let i=0;i<td.length;i++)mx=Math.max(mx,Math.abs(td[i]-128)/128);S.micLevel=mx;
+  if(S.muted||S.stKey!=="ATENDIMENTO"||!S.ws||S.ws.readyState!==1)return;
+  const f=e.inputBuffer.getChannelData(0),p=new Int16Array(f.length);for(let i=0;i<f.length;i++){const s=Math.max(-1,Math.min(1,f[i]));p[i]=s<0?s*32768:s*32767}
+  S.ws.send(JSON.stringify({realtimeInput:{audio:{data:b64FromBuf(p.buffer),mimeType:"audio/pcm;rate=16000"}}}));
+ };
+}
+function stopAudio(){
+ const a=S.audio;try{a.proc&&a.proc.disconnect()}catch(e){}try{a.stream&&a.stream.getTracks().forEach(t=>t.stop())}catch(e){}
+ try{a.inCtx&&a.inCtx.close()}catch(e){}try{a.outCtx&&a.outCtx.close()}catch(e){}
+ a.inCtx=a.outCtx=a.stream=a.proc=a.analyser=null;a.srcs=[];a.next=0;S.micLevel=0;
+}
+
+/* ================= CICLO DA CHAMADA ================= */
+function userSay(text){
+ if(!S.running||!text)return;
+ if(S.stKey==="OCIANDO"||S.stKey==="CHAMANDO")return;
+ if(S.mode==="live"&&S.ws&&S.ws.readyState===1){addMsg("us",text);S.ws.send(JSON.stringify({realtimeInput:{text}}));return}
+ if(S.ending)return;
+ stopSpeech();
+ act(async()=>{addMsg("us",text);await sleep(450);if(!S.ending)simHandle(text)});
+}
+function stopSpeech(){try{speechSynthesis.cancel()}catch(e){}}
+function setRunningUI(r){
+ S.running=r;document.querySelectorAll(".qr").forEach(b=>b.disabled=!r);$("#btnStart").disabled=r;$("#btnEnd").disabled=!r;$("#sayIn").disabled=!r;$("#saySend").disabled=!r;
+ document.querySelectorAll(".sc").forEach(b=>b.disabled=r);document.querySelectorAll("#typeSeg button").forEach(b=>b.disabled=r);$("#btnJson").disabled=r;
+}
+async function startCall(){
+ if(S.running)return;
+ S.runId++;const id=S.runId;
+ S.ctx=getCtx(S.sc);S.queue=Promise.resolve();S.stage=0;S.pwFails=0;S.flags={motivo:false};S.coacao=false;S.transferred=false;S.tools=[];S.ending=false;S.terminal=false;S.toolSent=false;S.feridos=false;
+ cur.us=cur.ag=null;
+ clearTr();$("#toollog").innerHTML='<div class="phold">Nenhuma ferramenta acionada. Os registros aparecem aqui quando o agente gravar um protocolo ou transferir a ligação.</div>';$("#toolCount").textContent="0 chamadas";
+ $("#pop").classList.remove("show");$("#popHold").style.display="";
+ renderCtx(true);setRunningUI(true);S.sec=0;$("#timer").textContent="00:00";
+ const inbound=S.ctx.tipo_chamada==="INBOUND_CENTRAL_24H";
+ const key=$("#apiKey").value.trim();const wantLive=$("#useLive").checked&&key;
+ setMode("sim");
+
+ // modo ao vivo: tenta conectar, senão cai no simulado
+ let live=false;
+ if(wantLive){
+  setStatus("OCIANDO");addMsg("sy","Conectando ao Gemini Live API...");
+  try{await liveConnect(key);await startMic();live=true;setMode("live");addMsg("sy","Gemini Live conectado. Áudio bidirecional ativo.")}
+  catch(e){
+   try{S.ws&&S.ws.close()}catch(_){}S.ws=null;stopAudio();
+   addMsg("sy","Não foi possível usar o Gemini Live ("+(e&&e.message?e.message:"erro")+"). Seguindo em modo simulação.");toast("Fallback automático para o modo simulação.");
+  }
+  if(id!==S.runId)return;
+ }
+ // sequência de discagem
+ setStatus("OCIANDO");
+ addMsg("sy",inbound?`Ligação recebida de ${S.ctx.telefone}. Contexto localizado pelo telefone e placa ${S.ctx.placa}.`:`Alerta ${S.ctx.alerta_id} recebido (${S.ctx.evento}). Preparando discagem para ${S.ctx.telefone}.`);
+ await sleep(1100);if(id!==S.runId)return;
+ setStatus("CHAMANDO");addMsg("sy",inbound?"Chamada tocando na Central 24h...":"Chamando o motorista...");if(!live)ringTone();
+ await sleep(2400);if(id!==S.runId)return;
+ setStatus("ATENDIMENTO");addMsg("sy",inbound?"Assistente de voz atendeu a ligação.":"Motorista atendeu a ligação.");
+ S.timerId=setInterval(()=>{S.sec++;$("#timer").textContent=fmtT(S.sec)},1000);
+ if(live){
+  const first=inbound?"[Sistema] A ligação foi atendida. Atenda agora conforme as instruções."
+   :"[Sistema] O motorista atendeu a ligação. Inicie a abertura agora conforme as instruções.";
+  S.ws.send(JSON.stringify({realtimeInput:{text:first}}));
+ }else{
+  agent(opening());startRecognition();
+ }
+ $("#sayIn").focus();
+}
+function endCall(auto){
+ if(!S.running)return;
+ S.runId++;S.ending=true;
+ try{S.ws&&S.ws.close()}catch(e){}S.ws=null;stopAudio();stopRecognition();stopSpeech();
+ clearInterval(S.timerId);S.speaking=false;
+ const keep=S.coacao||S.transferred;
+ setStatus("ENCERRADA");
+ addMsg("sy",`Chamada encerrada${auto?" pelo protocolo":""}. Duração ${fmtT(S.sec)}.`+(S.coacao?" Alerta de coação silenciosa mantido na Central 24h.":"")+(S.transferred&&!S.coacao?" Ocorrência em atendimento humano.":""));
+ setRunningUI(false);renderFlags();
+ if(S.mode==="live")$("#modeTxt").textContent="Última chamada: Gemini Live";
+ if(!keep&&!$("#pop").classList.contains("show"))$("#popHold").style.display="";
+}
+function resetDemo(){
+ if(S.running)endCall(false);
+ S.runId++;clearInterval(S.timerId);S.sec=0;$("#timer").textContent="00:00";S.coacao=false;S.transferred=false;S.tools=[];S.muted=false;
+ $("#btnMute").classList.remove("on");$("#btnMute").textContent="Mutar microfone";
+ $("#tr").innerHTML='<div class="empty">Escolha um cenário e clique em Iniciar chamada.</div>';
+ $("#toollog").innerHTML='<div class="phold">Nenhuma ferramenta acionada. Os registros aparecem aqui quando o agente gravar um protocolo ou transferir a ligação.</div>';$("#toolCount").textContent="0 chamadas";
+ $("#pop").classList.remove("show");$("#popHold").style.display="";
+ setStatus("IDLE");selectScenario();
+}
+
+/* ================= EVENTOS ================= */
+$("#btnStart").onclick=startCall;
+$("#btnEnd").onclick=()=>endCall(false);
+$("#btnReset").onclick=resetDemo;
+$("#btnMute").onclick=function(){S.muted=!S.muted;this.classList.toggle("on",S.muted);this.textContent=S.muted?"Microfone mutado":"Mutar microfone";renderFlags();if(S.muted)stopRecognition();else if(S.running&&S.mode==="sim")startRecognition()};
+$("#sayForm").onsubmit=e=>{e.preventDefault();const v=$("#sayIn").value.trim();if(!v)return;$("#sayIn").value="";userSay(v)};
+document.querySelectorAll("#typeSeg button").forEach(b=>b.onclick=()=>{if(S.running)return;S.type=b.dataset.t;S.scId=SCENARIOS.find(s=>s.type===S.type).id;selectScenario()});
+$("#btnGuide").onclick=()=>$("#mGuide").classList.add("show");
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$("#"+b.dataset.close).classList.remove("show"));
+document.querySelectorAll(".modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("show")}));
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".modal.show").forEach(m=>m.classList.remove("show"))});
+$("#btnJson").onclick=()=>{$("#jsonTa").value=JSON.stringify(getCtx(S.sc),null,2);$("#jsonErr").textContent="";$("#mJson").classList.add("show")};
+$("#jsonSave").onclick=()=>{
+ try{
+  const o=JSON.parse($("#jsonTa").value);const need=["alerta_id","tipo_chamada","placa","modelo","motorista","evento","localizacao","velocidade_kmh","ignicao","bateria_pct","senha_segura","senha_coacao","telefone"];
+  const miss=need.filter(k=>!(k in o));if(miss.length)throw new Error("Campos ausentes: "+miss.join(", "));
+  if(o.tipo_chamada!==S.sc.type)throw new Error("tipo_chamada deve ser "+S.sc.type+" neste cenário.");
+  edited[S.sc.id]=o;S.ctx=o;renderCtx(false);$("#mJson").classList.remove("show");toast("Contexto atualizado para a próxima chamada.");
+ }catch(e){$("#jsonErr").textContent="JSON inválido: "+e.message}
+};
+$("#jsonDefault").onclick=()=>{delete edited[S.sc.id];$("#jsonTa").value=JSON.stringify(S.sc.ctx,null,2);S.ctx=S.sc.ctx;renderCtx(false);$("#jsonErr").textContent="Padrão restaurado. Clique em Salvar para fechar."};
+
+setStatus("IDLE");selectScenario();
+</script>
+</body>
+</html>
